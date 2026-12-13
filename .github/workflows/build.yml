@@ -6,6 +6,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -59,7 +62,8 @@ jobs:
           DEFINES="--dart-define=ONESIGNAL_APP_ID=${{ secrets.ONESIGNAL_APP_ID }} --dart-define=YOUTUBE_CHANNEL_ID=${{ vars.YOUTUBE_CHANNEL_ID }}"
           BN=$((GITHUB_RUN_NUMBER + 1))
           flutter build appbundle --release --build-number=$BN $DEFINES
-          flutter build apk --release --split-per-abi --build-number=$BN $DEFINES
+          flutter build apk --release --build-number=$BN $DEFINES
+          cp build/app/outputs/flutter-apk/app-release.apk TKS-Khabar-Sabha.apk
 
       - uses: actions/upload-artifact@v4
         with:
@@ -69,4 +73,16 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: TKS-APK
-          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          path: TKS-Khabar-Sabha.apk
+
+      # Har build ki APK ka seedha download link (Releases me)
+      - name: APK download link (GitHub Release)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: TKS App - Test Build ${{ github.run_number }}
+          body: |
+            The Khabar Sabha Android app - test build.
+            Phone me download karke install karein (Install unknown apps allow karna hoga).
+          files: TKS-Khabar-Sabha.apk
+          make_latest: true
