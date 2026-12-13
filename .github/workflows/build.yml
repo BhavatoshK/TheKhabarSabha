@@ -1,0 +1,72 @@
+name: Build TKS Android App
+
+# GitHub par code push hote hi (ya "Run workflow" dabane par) app banti hai.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Android project banana
+        run: |
+          flutter create --platforms=android --org com.thekhabarsabha --project-name tks_app .
+          python3 tools/patch_android.py
+
+      - name: Packages
+        run: flutter pub get
+
+      - name: Icon aur splash
+        run: |
+          pip install pillow
+          sudo apt-get install -y fonts-freefont-ttf
+          python3 tools/make_icons.py /usr/share/fonts/truetype/freefont/FreeSansBold.ttf
+          dart run flutter_launcher_icons
+          dart run flutter_native_splash:create
+
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.TKS_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            echo "TKS_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::TKS_KEYSTORE_BASE64 secret nahi mila – Play Store ke liye signed build nahi banega"
+          fi
+
+      - name: Build (Play Store AAB + install APK)
+        env:
+          TKS_STORE_PASSWORD: ${{ secrets.TKS_STORE_PASSWORD }}
+          TKS_KEY_ALIAS: ${{ secrets.TKS_KEY_ALIAS }}
+          TKS_KEY_PASSWORD: ${{ secrets.TKS_KEY_PASSWORD }}
+        run: |
+          DEFINES="--dart-define=ONESIGNAL_APP_ID=${{ secrets.ONESIGNAL_APP_ID }} --dart-define=YOUTUBE_CHANNEL_ID=${{ vars.YOUTUBE_CHANNEL_ID }}"
+          BN=$((GITHUB_RUN_NUMBER + 1))
+          flutter build appbundle --release --build-number=$BN $DEFINES
+          flutter build apk --release --split-per-abi --build-number=$BN $DEFINES
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TKS-PlayStore-AAB
+          path: build/app/outputs/bundle/release/app-release.aab
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TKS-APK
+          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk

@@ -1,0 +1,48 @@
+name: tks_app
+description: "The Khabar Sabha - खबरों से आगे, बदलाव की दिशा में"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  provider: ^6.1.2
+  shared_preferences: ^2.3.2
+  cached_network_image: ^3.4.1
+  flutter_widget_from_html_core: ^0.15.2
+  share_plus: ^10.1.2
+  url_launcher: ^6.3.1
+  flutter_tts: ^4.2.0
+  onesignal_flutter: ^5.2.9
+  google_fonts: ^6.2.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.1
+  flutter_native_splash: ^2.4.1
+
+flutter:
+  uses-material-design: true
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon/icon.png"
+  adaptive_icon_background: "#0B1F4B"
+  adaptive_icon_foreground: "assets/icon/icon_foreground.png"
+  min_sdk_android: 21
+
+flutter_native_splash:
+  color: "#FFFFFF"
+  image: assets/icon/splash.png
+  color_dark: "#0B1220"
+  android_12:
+    color: "#FFFFFF"
+    image: assets/icon/splash.png
+    color_dark: "#0B1220"
