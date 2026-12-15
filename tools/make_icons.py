@@ -15,7 +15,7 @@ WHITE = (255, 255, 255)
 
 out = pathlib.Path(__file__).resolve().parent.parent / "assets" / "icon"
 out.mkdir(parents=True, exist_ok=True)
-if (out / "icon.png").exists():
+if (out / "icon.png").exists() and (out / "splash_dark.png").exists():
     print("icons already present, skipping")
     sys.exit(0)
 
@@ -53,18 +53,23 @@ fg = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
 draw_mark(fg, scale=0.62)
 fg.save(out / "icon_foreground.png")
 
-# splash: wordmark
-sp = Image.new("RGBA", (1152, 1152), (0, 0, 0, 0))
-d = ImageDraw.Draw(sp)
-f1, f2 = font(70), font(190)
-d.text((576, 430), "THE", font=f1, fill=NAVY, anchor="mm")
-tw = d.textlength("खबर", font=f2)
-tw2 = d.textlength("सभा", font=f2)
-x = 576 - (tw + tw2) / 2
-d.text((x, 600), "खबर", font=f2, fill=NAVY, anchor="lm")
-d.text((x + tw, 600), "सभा", font=f2, fill=RED, anchor="lm")
-y = 740
-for i, c in enumerate((SAFFRON, (230, 230, 230), GREEN)):
-    d.rectangle([376 + i * 133, y, 376 + (i + 1) * 133, y + 16], fill=c)
-sp.save(out / "splash.png")
+# splash: wordmark (light + dark versions)
+def splash(main, accent, mid, name):
+    sp = Image.new("RGBA", (1152, 1152), (0, 0, 0, 0))
+    d = ImageDraw.Draw(sp)
+    f1, f2 = font(70), font(190)
+    d.text((576, 430), "THE", font=f1, fill=main, anchor="mm")
+    tw = d.textlength("खबर", font=f2)
+    tw2 = d.textlength("सभा", font=f2)
+    x = 576 - (tw + tw2) / 2
+    d.text((x, 600), "खबर", font=f2, fill=main, anchor="lm")
+    d.text((x + tw, 600), "सभा", font=f2, fill=accent, anchor="lm")
+    y = 740
+    for i, c in enumerate((SAFFRON, mid, GREEN)):
+        d.rectangle([376 + i * 133, y, 376 + (i + 1) * 133, y + 16], fill=c)
+    sp.save(out / name)
+
+
+splash(NAVY, RED, (230, 230, 230), "splash.png")
+splash(WHITE, (255, 90, 78), WHITE, "splash_dark.png")
 print("icons generated")

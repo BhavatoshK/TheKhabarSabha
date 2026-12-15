@@ -35,10 +35,7 @@ class HomeScreen extends StatelessWidget {
           for (final s in tabs)
             s == Sections.jobs
                 ? const _JobsTab()
-                : PostList(
-                    categories: s.categoryIds,
-                    withHero: s == Sections.latest,
-                  ),
+                : PostList(slugs: s.slugs, withHero: s.isLatest),
         ]),
       ),
     );
@@ -72,7 +69,7 @@ class _JobsTab extends StatelessWidget {
           ],
         ),
       ),
-      Expanded(child: PostList(categories: Sections.jobs.categoryIds)),
+      Expanded(child: PostList(slugs: Sections.jobs.slugs)),
     ]);
   }
 }

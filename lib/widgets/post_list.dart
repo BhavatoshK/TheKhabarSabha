@@ -10,11 +10,11 @@ import 'hero_slider.dart';
 /// Kisi bhi section ki khabrein: pull-to-refresh + infinite scroll.
 /// [withHero] = upar "मुख्य खबर" slider.
 class PostList extends StatefulWidget {
-  final List<int> categories;
+  final List<String> slugs;
   final bool withHero;
   final String? search;
   const PostList(
-      {super.key, this.categories = const [], this.withHero = false, this.search});
+      {super.key, this.slugs = const [], this.withHero = false, this.search});
 
   @override
   State<PostList> createState() => _PostListState();
@@ -58,7 +58,7 @@ class _PostListState extends State<PostList>
     try {
       final page = refresh ? 1 : _page;
       final items = await Api.instance.posts(
-          categories: widget.categories, page: page, search: widget.search);
+          slugs: widget.slugs, page: page, search: widget.search);
       if (!mounted) return;
       setState(() {
         if (refresh) _posts.clear();

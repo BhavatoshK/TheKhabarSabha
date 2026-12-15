@@ -13,6 +13,6 @@ class CategoryScreen extends StatelessWidget {
           title: Text(section.title,
               style: const TextStyle(fontWeight: FontWeight.w800)),
         ),
-        body: PostList(categories: section.categoryIds),
+        body: PostList(slugs: section.slugs),
       );
 }

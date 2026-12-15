@@ -41,6 +41,13 @@ if kts.exists():
     g, n = re.subn(r"\n\s*buildTypes\s*\{", signing, g, count=1)
     if n != 1:
         fail("buildTypes not found")
+    # flutter_local_notifications ke liye Java desugaring
+    if "isCoreLibraryDesugaringEnabled" not in g:
+        g, n = re.subn(r"compileOptions\s*\{", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", g, count=1)
+        if n != 1:
+            fail("compileOptions not found")
+    if "desugar_jdk_libs" not in g:
+        g += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
     if 'signingConfigs.getByName("debug")' not in g:
         fail("release signingConfig line not found")
     g = g.replace(

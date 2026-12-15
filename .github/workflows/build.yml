@@ -59,7 +59,7 @@ jobs:
           TKS_KEY_ALIAS: ${{ secrets.TKS_KEY_ALIAS }}
           TKS_KEY_PASSWORD: ${{ secrets.TKS_KEY_PASSWORD }}
         run: |
-          DEFINES="--dart-define=ONESIGNAL_APP_ID=${{ secrets.ONESIGNAL_APP_ID }} --dart-define=YOUTUBE_CHANNEL_ID=${{ vars.YOUTUBE_CHANNEL_ID }}"
+          DEFINES="--dart-define=YOUTUBE_CHANNEL_ID=${{ vars.YOUTUBE_CHANNEL_ID }}"
           BN=$((GITHUB_RUN_NUMBER + 1))
           flutter build appbundle --release --build-number=$BN $DEFINES
           flutter build apk --release --build-number=$BN $DEFINES

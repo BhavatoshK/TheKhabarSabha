@@ -4,15 +4,20 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
-import '../services/push.dart';
+import '../services/notify.dart';
 import '../services/settings.dart';
 import '../widgets/common.dart';
+import 'page_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   void _open(String url) =>
       launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+
+  void _page(BuildContext context, String slug, String title) =>
+      Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => PageScreen(slug: slug, title: title)));
 
   @override
   Widget build(BuildContext context) {
@@ -85,16 +90,18 @@ class SettingsScreen extends StatelessWidget {
         SwitchListTile(
           secondary: const Icon(Icons.notifications_active_outlined),
           title: const Text('ब्रेकिंग न्यूज़ नोटिफिकेशन'),
-          subtitle: Text(PushService.enabled
-              ? 'बड़ी खबर आते ही फ़ोन पर सूचना'
-              : 'जल्द आ रहा है'),
-          value: s.notifications && PushService.enabled,
-          onChanged: PushService.enabled
-              ? (v) {
-                  s.setNotifications(v);
-                  PushService.setOptIn(v);
-                }
-              : null,
+          subtitle: const Text(
+              'राष्ट्रीय व विशेष पड़ताल की नई बड़ी खबर पर सूचना (रात 11 से सुबह 6 बजे तक बंद)'),
+          value: s.notifications,
+          onChanged: (v) async {
+            final ok = await NotifyService.setEnabled(v);
+            s.setNotifications(v && ok);
+            if (v && !ok && context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                  content: Text(
+                      'नोटिफिकेशन की अनुमति नहीं मिली। फ़ोन की Settings > Apps > The Khabar Sabha में Notifications चालू करें।')));
+            }
+          },
         ),
         header('हमसे जुड़ें'),
         ListTile(
@@ -125,12 +132,21 @@ class SettingsScreen extends StatelessWidget {
         ListTile(
           leading: const Icon(Icons.info_outline),
           title: const Text('हमारे बारे में'),
-          onTap: () => _open(AppConfig.aboutUrl),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _page(context, AppConfig.aboutSlug, 'हमारे बारे में'),
+        ),
+        ListTile(
+          leading: const Icon(Icons.call_outlined),
+          title: const Text('संपर्क करें'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _page(context, AppConfig.contactSlug, 'संपर्क करें'),
         ),
         ListTile(
           leading: const Icon(Icons.privacy_tip_outlined),
           title: const Text('प्राइवेसी पॉलिसी'),
-          onTap: () => _open(AppConfig.privacyUrl),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () =>
+              _page(context, AppConfig.privacySlug, 'प्राइवेसी पॉलिसी'),
         ),
         const SizedBox(height: 24),
         const Center(child: Wordmark(size: 20)),

@@ -13,63 +13,182 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-/// WordPress REST API client – network fail ho to aakhri cached data deta hai
-/// (offline padhne ke liye).
+/// WordPress REST API client.
+/// - Har request me cache-buster (`_ts`) jaata hai, taki website ka
+///   LiteSpeed cache purani list na de.
+/// - Khabrein hamesha nayi-se-purani (publish time) kram me.
+/// - Network fail ho to aakhri saved data (offline padhne ke liye).
 class Api {
   Api._();
   static final Api instance = Api._();
 
   final _client = http.Client();
-  static const _listFields =
-      'id,date,link,title,excerpt,content,categories,featured_media,jetpack_featured_media_url,_links,_embedded';
+  Map<String, _Cat>? _cats; // slug -> category
 
+  /// App update ke baad purana cache saaf
+  static Future<void> clearStaleCache() async {
+    final p = await SharedPreferences.getInstance();
+    if (p.getInt('cache_version') == AppConfig.cacheVersion) return;
+    for (final k in p.getKeys().toList()) {
+      if (k.startsWith('c_') || k == 'cats_v1' || k == 'cats_v2') {
+        await p.remove(k);
+      }
+    }
+    await p.setInt('cache_version', AppConfig.cacheVersion);
+  }
+
+  // ---------------- Categories (slug -> IDs, sub-categories samet) ----------------
+  Future<Map<String, _Cat>> _categories({bool force = false}) async {
+    if (_cats != null && !force) return _cats!;
+    final p = await SharedPreferences.getInstance();
+    final saved = p.getString('cats_v2');
+    final savedAt = p.getInt('cats_v2_at') ?? 0;
+    final fresh = DateTime.now().millisecondsSinceEpoch - savedAt <
+        const Duration(hours: 6).inMilliseconds;
+    String? body;
+    if (saved != null && fresh && !force) {
+      body = saved;
+    } else {
+      try {
+        body = await _get(_uri('/categories', {
+          'per_page': '100',
+          '_fields': 'id,slug,parent,name',
+        }));
+        await p.setString('cats_v2', body!);
+        await p.setInt('cats_v2_at', DateTime.now().millisecondsSinceEpoch);
+      } catch (_) {
+        body = saved;
+      }
+    }
+    final map = <String, _Cat>{};
+    if (body != null) {
+      for (final e in jsonDecode(body) as List) {
+        final c = _Cat(e['id'] as int, e['slug'] as String,
+            (e['parent'] as int?) ?? 0, decodeHtml('${e['name']}'));
+        map[c.slug] = c;
+      }
+    }
+    _cats = map;
+    return map;
+  }
+
+  /// Slugs ko category IDs me badlo (child categories bhi)
+  Future<List<int>> idsFor(List<String> slugs) async {
+    if (slugs.isEmpty) return const [];
+    final cats = await _categories();
+    final byParent = <int, List<_Cat>>{};
+    for (final c in cats.values) {
+      byParent.putIfAbsent(c.parent, () => []).add(c);
+    }
+    final out = <int>{};
+    void addTree(int id) {
+      if (!out.add(id)) return;
+      for (final ch in byParent[id] ?? const <_Cat>[]) {
+        addTree(ch.id);
+      }
+    }
+
+    for (final s in slugs) {
+      final c = cats[s];
+      if (c != null) addTree(c.id);
+    }
+    if (out.isEmpty) {
+      // naya category ho sakta hai – ek baar taaza list layen
+      final fresh = await _categories(force: true);
+      for (final s in slugs) {
+        final c = fresh[s];
+        if (c != null) out.add(c.id);
+      }
+    }
+    return out.toList();
+  }
+
+  Future<String?> categoryName(int id) async {
+    final cats = await _categories();
+    for (final c in cats.values) {
+      if (c.id == id) return c.name;
+    }
+    return null;
+  }
+
+  // ---------------- Posts ----------------
   Future<List<Post>> posts({
-    List<int> categories = const [],
+    List<String> slugs = const [],
+    List<int> categoryIds = const [],
     int page = 1,
-    int perPage = 15,
+    int perPage = 12,
     String? search,
     List<int> exclude = const [],
+    int? afterId,
   }) async {
+    final ids = [...categoryIds, ...await idsFor(slugs)];
+    if (slugs.isNotEmpty && ids.isEmpty) return []; // category site par nahi
     final params = <String, String>{
       'per_page': '$perPage',
       'page': '$page',
+      'orderby': 'date',
+      'order': 'desc',
+      'status': 'publish',
       '_embed': 'wp:featuredmedia,wp:term,author',
-      '_fields': _listFields,
     };
-    if (categories.isNotEmpty) params['categories'] = categories.join(',');
+    if (ids.isNotEmpty) params['categories'] = ids.join(',');
     if (search != null && search.trim().isNotEmpty) {
       params['search'] = search.trim();
     }
     if (exclude.isNotEmpty) params['exclude'] = exclude.join(',');
-    final uri =
-        Uri.parse('${AppConfig.apiBase}/posts').replace(queryParameters: params);
-    final cacheable = search == null && page <= 2;
-    final body = await _get(uri, cacheKey: cacheable ? uri.toString() : null,
-        allowEmptyOn400: true);
+    final uri = _uri('/posts', params);
+    final cacheKey =
+        (search == null && page <= 2) ? 'c_posts_${ids.join('-')}_p$page' : null;
+    final body = await _get(uri, cacheKey: cacheKey, allowEmptyOn400: true);
     if (body == null) return [];
-    final list = jsonDecode(body) as List;
-    return list
+    final list = (jsonDecode(body) as List)
         .map((e) => Post.fromWp(Map<String, dynamic>.from(e as Map)))
         .toList();
+    list.sort((a, b) => b.date.compareTo(a.date)); // hamesha sabse nayi pehle
+    return list;
   }
 
   Future<Post> post(int id) async {
-    final uri = Uri.parse('${AppConfig.apiBase}/posts/$id').replace(
-        queryParameters: {'_embed': 'wp:featuredmedia,wp:term,author'});
-    final body = await _get(uri, cacheKey: uri.toString());
+    final body = await _get(
+        _uri('/posts/$id', {'_embed': 'wp:featuredmedia,wp:term,author'}),
+        cacheKey: 'c_post_$id');
     return Post.fromWp(Map<String, dynamic>.from(jsonDecode(body!) as Map));
   }
 
-  /// Link (URL) se post kholna – notification / share link ke liye
   Future<Post?> postBySlug(String slug) async {
-    final uri = Uri.parse('${AppConfig.apiBase}/posts').replace(queryParameters: {
+    final body = await _get(_uri('/posts', {
       'slug': slug,
       '_embed': 'wp:featuredmedia,wp:term,author',
-    });
-    final body = await _get(uri);
+    }));
     final list = jsonDecode(body!) as List;
     if (list.isEmpty) return null;
     return Post.fromWp(Map<String, dynamic>.from(list.first as Map));
+  }
+
+  /// Website ka page (हमारे बारे में, प्राइवेसी पॉलिसी) – app ke andar dikhane ke liye
+  Future<Post?> page(String slug) async {
+    final body = await _get(
+        _uri('/pages', {'slug': slug, '_embed': 'wp:featuredmedia'}),
+        cacheKey: 'c_page_$slug');
+    final list = jsonDecode(body!) as List;
+    if (list.isEmpty) return null;
+    return Post.fromWp(Map<String, dynamic>.from(list.first as Map));
+  }
+
+  /// Notification ke liye halki request: sirf id, date, title
+  Future<List<Map<String, dynamic>>> latestLight(List<int> categoryIds,
+      {int perPage = 5}) async {
+    final params = <String, String>{
+      'per_page': '$perPage',
+      'orderby': 'date',
+      'order': 'desc',
+      '_fields': 'id,date,title,excerpt',
+    };
+    if (categoryIds.isNotEmpty) params['categories'] = categoryIds.join(',');
+    final body = await _get(_uri('/posts', params));
+    return (jsonDecode(body!) as List)
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
   }
 
   // ---------------- YouTube ----------------
@@ -93,7 +212,7 @@ class Api {
     }
     final uri = Uri.parse(
         'https://www.youtube.com/feeds/videos.xml?channel_id=$channelId');
-    final body = await _get(uri, cacheKey: 'yt_$channelId');
+    final body = await _get(uri, cacheKey: 'c_yt_$channelId');
     final out = <Video>[];
     for (final e
         in RegExp(r'<entry>([\s\S]*?)</entry>').allMatches(body ?? '')) {
@@ -112,29 +231,45 @@ class Api {
   }
 
   // ---------------- helpers ----------------
+  /// Har minute naya `_ts` – server/CDN cache bypass
+  Uri _uri(String path, Map<String, String> params) {
+    final ts = DateTime.now().millisecondsSinceEpoch ~/ 30000;
+    return Uri.parse('${AppConfig.apiBase}$path')
+        .replace(queryParameters: {...params, '_ts': '$ts'});
+  }
+
   Future<String?> _get(Uri uri,
       {String? cacheKey, bool allowEmptyOn400 = false}) async {
     final prefs = await SharedPreferences.getInstance();
     try {
       final res = await _client.get(uri, headers: {
         'Accept': 'application/json, text/xml',
-        'User-Agent': 'TKS-Android-App/1.0',
-      }).timeout(const Duration(seconds: 20));
+        'Cache-Control': 'no-cache',
+        'Pragma': 'no-cache',
+        'User-Agent': 'TKS-Android-App/1.1',
+      }).timeout(const Duration(seconds: 25));
       if (res.statusCode == 200) {
         final body = utf8.decode(res.bodyBytes);
-        if (cacheKey != null) await prefs.setString('c_$cacheKey', body);
+        if (cacheKey != null) await prefs.setString(cacheKey, body);
         return body;
       }
-      // page number zyada ho gaya (infinite scroll ka end)
       if (res.statusCode == 400 && allowEmptyOn400) return null;
       throw ApiException('सर्वर से जवाब नहीं मिला (${res.statusCode})');
     } catch (e) {
       if (cacheKey != null) {
-        final cached = prefs.getString('c_$cacheKey');
+        final cached = prefs.getString(cacheKey);
         if (cached != null) return cached;
       }
       if (e is ApiException) rethrow;
       throw ApiException('इंटरनेट कनेक्शन जांचें');
     }
   }
+}
+
+class _Cat {
+  final int id;
+  final String slug;
+  final int parent;
+  final String name;
+  _Cat(this.id, this.slug, this.parent, this.name);
 }

@@ -5,7 +5,8 @@ import 'package:provider/provider.dart';
 
 import 'config.dart';
 import 'screens/shell.dart';
-import 'services/push.dart';
+import 'services/api.dart';
+import 'services/notify.dart';
 import 'services/settings.dart';
 import 'services/tts.dart';
 
@@ -16,7 +17,11 @@ Future<void> main() async {
   GoogleFonts.config.allowRuntimeFetching = true;
   final settings = SettingsModel();
   final bookmarks = BookmarksModel();
-  await Future.wait([settings.load(), bookmarks.load()]);
+  await Future.wait([
+    settings.load(),
+    bookmarks.load(),
+    Api.clearStaleCache(),
+  ]);
 
   runApp(MultiProvider(
     providers: [
@@ -27,8 +32,11 @@ Future<void> main() async {
     child: const TksApp(),
   ));
 
-  // push notification setup UI ke baad (app jaldi khule)
-  PushService.init(navigatorKey, settings.notifications);
+  // notifications ka setup UI ke baad (app jaldi khule)
+  try {
+    await NotifyService.init();
+    if (settings.notifications) await NotifyService.setEnabled(true);
+  } catch (_) {}
 }
 
 class TksApp extends StatelessWidget {
@@ -94,7 +102,7 @@ class TksApp extends StatelessWidget {
       themeMode: s.themeMode,
       theme: _theme(Brightness.light),
       darkTheme: _theme(Brightness.dark),
-      home: const Shell(),
+      home: Shell(),
     );
   }
 }

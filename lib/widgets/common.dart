@@ -1,7 +1,9 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
 import '../models.dart';
@@ -16,6 +18,8 @@ class Wordmark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final main = dark ? Colors.white : AppConfig.navy;
+    final accent = dark ? AppConfig.redOnDark : AppConfig.red;
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Container(
         width: 4,
@@ -34,17 +38,13 @@ class Wordmark extends StatelessWidget {
               fontSize: size * 0.55,
               fontWeight: FontWeight.w800,
               letterSpacing: 1,
-              color: dark ? Colors.white : AppConfig.navy)),
+              color: main)),
       Text('खबर',
           style: TextStyle(
-              fontSize: size,
-              fontWeight: FontWeight.w800,
-              color: dark ? Colors.white : AppConfig.navy)),
+              fontSize: size, fontWeight: FontWeight.w800, color: main)),
       Text('सभा',
           style: TextStyle(
-              fontSize: size,
-              fontWeight: FontWeight.w800,
-              color: AppConfig.red)),
+              fontSize: size, fontWeight: FontWeight.w800, color: accent)),
     ]);
   }
 }
@@ -106,9 +106,68 @@ void openPost(BuildContext context, Post p) {
       .push(MaterialPageRoute(builder: (_) => ArticleScreen(post: p)));
 }
 
+String shareText(Post p) =>
+    '${p.title}\n\n${p.link}\n\n📲 The Khabar Sabha ऐप: ${AppConfig.playStoreUrl}';
+
 void sharePost(Post p) {
-  Share.share('${p.title}\n\n${p.link}\n\n📲 The Khabar Sabha ऐप: ${AppConfig.playStoreUrl}',
-      subject: p.title);
+  Share.share(shareText(p), subject: p.title);
+}
+
+/// Khabar ke title ke neeche: WhatsApp, Facebook, Telegram, X, लिंक कॉपी, और
+class ShareBar extends StatelessWidget {
+  final Post post;
+  const ShareBar({super.key, required this.post});
+
+  Future<void> _open(String url) async {
+    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Uri.encodeComponent(shareText(post));
+    final link = Uri.encodeComponent(post.link);
+    final title = Uri.encodeComponent(post.title);
+    Widget btn(IconData icon, Color color, String label, VoidCallback onTap) =>
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Tooltip(
+            message: label,
+            child: InkResponse(
+              onTap: onTap,
+              radius: 24,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                CircleAvatar(
+                  radius: 19,
+                  backgroundColor: color,
+                  child: Icon(icon, color: Colors.white, size: 20),
+                ),
+                const SizedBox(height: 3),
+                Text(label, style: const TextStyle(fontSize: 10.5)),
+              ]),
+            ),
+          ),
+        );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(children: [
+        btn(Icons.whatsapp, const Color(0xFF25D366), 'WhatsApp',
+            () => _open('https://wa.me/?text=$text')),
+        btn(Icons.facebook, const Color(0xFF1877F2), 'Facebook',
+            () => _open('https://www.facebook.com/sharer/sharer.php?u=$link')),
+        btn(Icons.telegram, const Color(0xFF229ED9), 'Telegram',
+            () => _open('https://t.me/share/url?url=$link&text=$title')),
+        btn(Icons.alternate_email, Colors.black87, 'X',
+            () => _open('https://x.com/intent/post?text=$title&url=$link')),
+        btn(Icons.link, Colors.blueGrey, 'लिंक कॉपी', () {
+          Clipboard.setData(ClipboardData(text: post.link));
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text('लिंक कॉपी हो गया'),
+              duration: Duration(seconds: 2)));
+        }),
+        btn(Icons.share, AppConfig.red, 'और', () => sharePost(post)),
+      ]),
+    );
+  }
 }
 
 /// List me ek khabar ka card

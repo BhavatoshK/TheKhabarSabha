@@ -33,7 +33,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
     }
     Api.instance
         .posts(
-            categories: _post.categoryIds.take(1).toList(),
+            categoryIds: _post.categoryIds.take(1).toList(),
             perPage: 6,
             exclude: [_post.id])
         .then((r) {
@@ -220,7 +220,9 @@ class _ArticleScreenState extends State<ArticleScreen> {
                 if (_post.author.isNotEmpty)
                   _meta(Icons.person_outline, _post.author, t),
               ]),
-              const SizedBox(height: 8),
+              const SizedBox(height: 14),
+              ShareBar(post: _post),
+              const SizedBox(height: 12),
               Container(
                 height: 3,
                 width: 64,
