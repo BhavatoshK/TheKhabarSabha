@@ -137,7 +137,7 @@ class Video {
 }
 
 String? _firstImage(String html) {
-  final m = RegExp(r'<img[^>]+(?:data-src|src)=["\']([^"\']+)["\']',
+  final m = RegExp(r"""<img[^>]+(?:data-src|src)=["']([^"']+)["']""",
           caseSensitive: false)
       .firstMatch(html);
   final u = m?.group(1);
