@@ -63,6 +63,8 @@ class Post {
     }
     // jetpack / other plugins fallback
     img ??= j['jetpack_featured_media_url'] as String?;
+    // featured image private ho to khabar ke andar ki pehli photo
+    img ??= _firstImage(_rendered(j['content']));
     thumb ??= img;
 
     return Post(
@@ -132,6 +134,15 @@ class Video {
   Video(this.id, this.title, this.published);
   String get thumb => 'https://i.ytimg.com/vi/$id/hqdefault.jpg';
   String get url => 'https://www.youtube.com/watch?v=$id';
+}
+
+String? _firstImage(String html) {
+  final m = RegExp(r'<img[^>]+(?:data-src|src)=["\']([^"\']+)["\']',
+          caseSensitive: false)
+      .firstMatch(html);
+  final u = m?.group(1);
+  if (u == null || !u.startsWith('http') || u.contains('data:image')) return null;
+  return u;
 }
 
 String _rendered(dynamic v) {

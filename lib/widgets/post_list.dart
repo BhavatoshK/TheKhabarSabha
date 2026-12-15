@@ -97,10 +97,13 @@ class _PostListState extends State<PostList>
       );
     }
 
+    // Slider sirf "मुख्य खबर" dikhata hai; neeche ki list me SAARI khabrein
+    // strict nayi-se-purani kram me rehti hain (slider wali bhi).
     final hero = widget.withHero
         ? _posts.where((p) => p.imageUrl != null).take(5).toList()
         : <Post>[];
-    final rest = _posts.where((p) => !hero.contains(p)).toList();
+    final rest = _posts;
+    final extra = hero.isNotEmpty ? 2 : 0; // slider + "ताज़ा खबरें" heading
 
     return RefreshIndicator(
       color: Theme.of(context).colorScheme.secondary,
@@ -108,12 +111,13 @@ class _PostListState extends State<PostList>
       child: ListView.separated(
         controller: _scroll,
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-        itemCount: rest.length + 1 + (hero.isNotEmpty ? 1 : 0),
+        itemCount: rest.length + 1 + extra,
         separatorBuilder: (_, __) => const SizedBox(height: 10),
         itemBuilder: (ctx, i) {
           if (hero.isNotEmpty) {
             if (i == 0) return HeroSlider(posts: hero);
-            i -= 1;
+            if (i == 1) return const _LatestHeading();
+            i -= 2;
           }
           if (i == rest.length) {
             if (_done) {
@@ -134,6 +138,25 @@ class _PostListState extends State<PostList>
       ),
     );
   }
+}
+
+class _LatestHeading extends StatelessWidget {
+  const _LatestHeading();
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Row(children: [
+          Container(width: 4, height: 20, color: const Color(0xFFD7261E)),
+          const SizedBox(width: 8),
+          Text('ताज़ा खबरें',
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(width: 6),
+          Text('(सबसे नई सबसे ऊपर)', style: Theme.of(context).textTheme.bodySmall),
+        ]),
+      );
 }
 
 /// Search ke liye debounce wala wrapper

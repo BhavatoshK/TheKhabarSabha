@@ -12,7 +12,7 @@ class AppConfig {
   static const String slogan = 'हम किसी विचारधारा के नहीं, सही के पक्षधर हैं।';
 
   /// Cache version – isse badalne par purana offline cache saaf ho jaata hai
-  static const int cacheVersion = 2;
+  static const int cacheVersion = 3;
 
   /// YouTube channel
   static const String youtubeHandle = '@thekhabarsabha';
