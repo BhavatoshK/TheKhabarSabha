@@ -150,7 +150,7 @@ class ShareBar extends StatelessWidget {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(children: [
-        btn(Icons.whatsapp, const Color(0xFF25D366), 'WhatsApp',
+        btn(Icons.chat_rounded, const Color(0xFF25D366), 'WhatsApp',
             () => _open('https://wa.me/?text=$text')),
         btn(Icons.facebook, const Color(0xFF1877F2), 'Facebook',
             () => _open('https://www.facebook.com/sharer/sharer.php?u=$link')),
