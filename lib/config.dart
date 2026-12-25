@@ -12,7 +12,7 @@ class AppConfig {
   static const String slogan = 'हम किसी विचारधारा के नहीं, सही के पक्षधर हैं।';
 
   /// Cache version – isse badalne par purana offline cache saaf ho jaata hai
-  static const int cacheVersion = 3;
+  static const int cacheVersion = 4;
 
   /// YouTube channel
   static const String youtubeHandle = '@thekhabarsabha';
@@ -67,7 +67,26 @@ class Sections {
   static const dharma = Section('धर्म', ['dharma'], Icons.self_improvement);
   static const sahitya = Section('साहित्य', ['sahitya'], Icons.auto_stories);
 
-  /// Home screen ke tabs
+  /// Home ke tabs ka kram (website ke main menu jaisa). Inke alawa site par
+  /// jo bhi nayi top-level category (pillar) banegi, wo inke baad apne aap
+  /// tab ban jaayegi.
+  static const preferredOrder = <String>[
+    'national-news',
+    'bazaar-sabha',
+    'jobs',
+    'vishesh-padtal',
+    'sports',
+    'entertainment',
+    'science-tech',
+    'dharma',
+    'sahitya',
+    'uttaradhikari',
+  ];
+
+  /// Ye categories home tab nahi banengi (website menu me bhi nahi hain)
+  static const hiddenSlugs = <String>{'uncategorized', 'business'};
+
+  /// Purana fixed list (sirf offline/fallback ke liye)
   static const homeTabs = <Section>[
     latest,
     national,

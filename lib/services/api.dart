@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:flutter/material.dart' show Icons;
+
 import '../config.dart';
 import '../models.dart';
 
@@ -30,7 +32,7 @@ class Api {
     final p = await SharedPreferences.getInstance();
     if (p.getInt('cache_version') == AppConfig.cacheVersion) return;
     for (final k in p.getKeys().toList()) {
-      if (k.startsWith('c_') || k == 'cats_v1' || k == 'cats_v2') {
+      if (k.startsWith('c_') || k.startsWith('cats_v')) {
         await p.remove(k);
       }
     }
@@ -41,8 +43,8 @@ class Api {
   Future<Map<String, _Cat>> _categories({bool force = false}) async {
     if (_cats != null && !force) return _cats!;
     final p = await SharedPreferences.getInstance();
-    final saved = p.getString('cats_v2');
-    final savedAt = p.getInt('cats_v2_at') ?? 0;
+    final saved = p.getString('cats_v3');
+    final savedAt = p.getInt('cats_v3_at') ?? 0;
     final fresh = DateTime.now().millisecondsSinceEpoch - savedAt <
         const Duration(hours: 6).inMilliseconds;
     String? body;
@@ -52,10 +54,10 @@ class Api {
       try {
         body = await _get(_uri('/categories', {
           'per_page': '100',
-          '_fields': 'id,slug,parent,name',
+          '_fields': 'id,slug,parent,name,count',
         }));
-        await p.setString('cats_v2', body!);
-        await p.setInt('cats_v2_at', DateTime.now().millisecondsSinceEpoch);
+        await p.setString('cats_v3', body!);
+        await p.setInt('cats_v3_at', DateTime.now().millisecondsSinceEpoch);
       } catch (_) {
         body = saved;
       }
@@ -64,7 +66,8 @@ class Api {
     if (body != null) {
       for (final e in jsonDecode(body) as List) {
         final c = _Cat(e['id'] as int, e['slug'] as String,
-            (e['parent'] as int?) ?? 0, decodeHtml('${e['name']}'));
+            (e['parent'] as int?) ?? 0, decodeHtml('${e['name']}'),
+            (e['count'] as int?) ?? 0);
         map[c.slug] = c;
       }
     }
@@ -109,6 +112,48 @@ class Api {
       if (c.id == id) return c.name;
     }
     return null;
+  }
+
+  /// Website ki categories se home ke tabs. Naya pillar (top-level category)
+  /// site par banate hi app me apne aap tab ban jaata hai – app update ki
+  /// zaroorat nahi.
+  Future<List<HomeSection>> homeSections({bool force = false}) async {
+    final cats = await _categories(force: force);
+    final byParent = <int, List<_Cat>>{};
+    for (final c in cats.values) {
+      byParent.putIfAbsent(c.parent, () => []).add(c);
+    }
+    int total(_Cat c) =>
+        c.count + (byParent[c.id] ?? const <_Cat>[]).fold(0, (a, ch) => a + total(ch));
+    final stateSlugs = {for (final s in Sections.states) ...s.slugs};
+    final out = <HomeSection>[HomeSection(Sections.latest.title, '', const [])];
+    final used = <String>{};
+    void add(_Cat c) {
+      if (used.contains(c.slug) || total(c) == 0) return;
+      used.add(c.slug);
+      final kids = (byParent[c.id] ?? const <_Cat>[])
+          .where((k) => total(k) > 0)
+          .map((k) => Section(k.name, [k.slug], Icons.label_outline))
+          .toList();
+      out.add(HomeSection(c.name, c.slug, kids));
+    }
+
+    for (final slug in Sections.preferredOrder) {
+      final c = cats[slug];
+      if (c != null && c.parent == 0) add(c);
+    }
+    // naye pillars – jo list me nahi hain, apne aap jud jaate hain
+    final extra = cats.values
+        .where((c) =>
+            c.parent == 0 &&
+            !stateSlugs.contains(c.slug) &&
+            !Sections.hiddenSlugs.contains(c.slug))
+        .toList()
+      ..sort((a, b) => total(b).compareTo(total(a)));
+    for (final c in extra) {
+      add(c);
+    }
+    return out;
   }
 
   // ---------------- Posts ----------------
@@ -271,5 +316,15 @@ class _Cat {
   final String slug;
   final int parent;
   final String name;
-  _Cat(this.id, this.slug, this.parent, this.name);
+  final int count;
+  _Cat(this.id, this.slug, this.parent, this.name, this.count);
+}
+
+/// Home screen ka ek pillar (website ki top-level category)
+class HomeSection {
+  final String title;
+  final String slug; // '' = ताज़ा
+  final List<Section> children; // sub-categories (chips)
+  HomeSection(this.title, this.slug, this.children);
+  bool get isLatest => slug.isEmpty;
 }
